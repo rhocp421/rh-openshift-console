@@ -14,7 +14,15 @@ sign:image:
     - when: never
   before_script:
     - export COSIGN_PASSWORD="${COSIGN_PASSWORD}"
+    - base64 -d "${COSIGN_PRIVATE_KEY_B64}" > /tmp/cosign.key
+    - base64 -d "${COSIGN_PUBLIC_KEY_B64}" > /tmp/cosign.pub
   script:
+    - |
+      for v in COSIGN_PASSWORD COSIGN_PRIVATE_KEY_B64 COSIGN_PUBLIC_KEY_B64 \
+               REGISTRY_USER REGISTRY_PASSWORD CA_BUNDLE; do
+        eval "val=\${$v:-}"
+        if [ -n "$val" ]; then echo "$v: SET"; else echo "$v: EMPTY"; fi
+      done
     - |
       if [ -z "${DIGEST}" ]; then
         if command -v crane >/dev/null 2>&1; then
@@ -44,16 +52,16 @@ sign:image:
         -p "${REGISTRY_PASSWORD}"
     - |
       cosign sign \
-        --key env://COSIGN_PRIVATE_KEY \
+        --key /tmp/cosign.key \
         --use-signing-config=false \
         --new-bundle-format=false \
         --tlog-upload=false \
         -y "${TARGET}"
     - |
       cosign verify \
-        --key env://COSIGN_PUBLIC_KEY \
+        --key /tmp/cosign.pub \
         --insecure-ignore-tlog \
         "${TARGET}"
     - cosign tree "${TARGET}"
   after_script:
-    - rm -f ~/.docker/config.json
+    - rm -f ~/.docker/config.json /tmp/cosign.key /tmp/cosign.pub
