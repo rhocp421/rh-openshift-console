@@ -1,0 +1,59 @@
+variables:
+  REGISTRY: tso-common-docker-dev-local.cfar.nsapps.dcn
+  COSIGN_TOOLS_IMAGE: ${REGISTRY}/tools/cosign-tools:v3.1.6
+  SSL_CERT_FILE: ${CA_BUNDLE}
+
+sign:image:
+  stage: sign
+  image:
+    name: ${COSIGN_TOOLS_IMAGE}
+    entrypoint: [""]
+  rules:
+    - if: '$IMAGE'
+      when: on_success
+    - when: never
+  before_script:
+    - export COSIGN_PASSWORD="${COSIGN_PASSWORD}"
+  script:
+    - |
+      if [ -z "${DIGEST}" ]; then
+        if command -v crane >/dev/null 2>&1; then
+          DIGEST="$(crane digest "${IMAGE}")"
+        elif command -v podman >/dev/null 2>&1; then
+          podman login "${REGISTRY}" \
+            -u "${REGISTRY_USER}" -p "${REGISTRY_PASSWORD}"
+          podman pull -q "${IMAGE}" > /dev/null
+          DIGEST="$(podman inspect \
+            --format='{{index .RepoDigests 0}}' "${IMAGE}" | sed 's/.*@//')"
+        else
+          echo "ERROR: DIGEST not provided and neither crane nor podman" \
+               "is available to resolve ${IMAGE}" >&2
+          exit 1
+        fi
+      fi
+    - |
+      IMAGE_REPO="${IMAGE%%@*}"
+      case "${IMAGE_REPO##*/}" in
+        *:*) IMAGE_REPO="${IMAGE_REPO%:*}" ;;
+      esac
+    - TARGET="${IMAGE_REPO}@${DIGEST}"
+    - echo "Target: ${TARGET}"
+    - |
+      cosign login "${REGISTRY}" \
+        -u "${REGISTRY_USER}" \
+        -p "${REGISTRY_PASSWORD}"
+    - |
+      cosign sign \
+        --key env://COSIGN_PRIVATE_KEY \
+        --use-signing-config=false \
+        --new-bundle-format=false \
+        --tlog-upload=false \
+        -y "${TARGET}"
+    - |
+      cosign verify \
+        --key env://COSIGN_PUBLIC_KEY \
+        --insecure-ignore-tlog \
+        "${TARGET}"
+    - cosign tree "${TARGET}"
+  after_script:
+    - rm -f ~/.docker/config.json
