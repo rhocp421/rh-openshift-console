@@ -16,6 +16,9 @@ sign:image:
     - export SSL_CERT_FILE="${CA_BUNDLE}"
     - base64 -d "${COSIGN_PRIVATE_KEY_B64}" > /tmp/cosign.key
     - base64 -d "${COSIGN_PUBLIC_KEY_B64}" > /tmp/cosign.pub
+    - echo "SSL_CERT_FILE=${SSL_CERT_FILE}"
+    - ls -l "${CA_BUNDLE}"
+    - head -2 "${CA_BUNDLE}"
   script:
     - |
       for v in COSIGN_PASSWORD COSIGN_PRIVATE_KEY_B64 COSIGN_PUBLIC_KEY_B64 \
