@@ -37,7 +37,7 @@ sign:image:
         *:*) IMAGE_REPO="${IMAGE_REPO%:*}" ;;
       esac
     - TARGET="${IMAGE_REPO}@${DIGEST}"
-    - echo "Target: ${TARGET}"
+    - 'echo "Target: ${TARGET}"'
     - |
       cosign login "${REGISTRY}" \
         -u "${REGISTRY_USER}" \
