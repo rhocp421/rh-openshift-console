@@ -1,7 +1,6 @@
 variables:
   REGISTRY: tso-common-docker-dev-local.cfar.nsapps.dcn
   COSIGN_TOOLS_IMAGE: ${REGISTRY}/tools/cosign-tools:v3.1.6
-  SSL_CERT_FILE: ${CA_BUNDLE}
 
 sign:image:
   stage: sign
@@ -14,6 +13,7 @@ sign:image:
     - when: never
   before_script:
     - export COSIGN_PASSWORD="${COSIGN_PASSWORD}"
+    - export SSL_CERT_FILE="${CA_BUNDLE}"
     - base64 -d "${COSIGN_PRIVATE_KEY_B64}" > /tmp/cosign.key
     - base64 -d "${COSIGN_PUBLIC_KEY_B64}" > /tmp/cosign.pub
   script:
